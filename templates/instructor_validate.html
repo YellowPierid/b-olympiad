@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Validate Extraction - Instructor{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <div class="mb-4 flex justify-between items-center">
+        <h2 class="text-2xl font-bold text-gray-900">Validate Extraction</h2>
+        <span class="text-sm text-gray-600">{{ current + 1 }} of {{ total }}</span>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Left panel: Original image -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-lg font-semibold mb-4 text-gray-900">Original Image</h3>
+            <div class="border border-gray-200 rounded-lg overflow-hidden">
+                <img src="{{ url_for('static', filename=item.image_path.replace('static/', '')) }}"
+                     alt="Exam image"
+                     class="w-full h-auto">
+            </div>
+        </div>
+
+        <!-- Right panel: Extracted data -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-lg font-semibold mb-4 text-gray-900">Extracted Data</h3>
+
+            <form id="validation-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Source Year</label>
+                    <input type="text"
+                           id="source_year"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                           placeholder="e.g., 2023 National">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Topic Tags (comma-separated)</label>
+                    <input type="text"
+                           id="topic_tags"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                           placeholder="e.g., phylogeny, cladistics, parsimony">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Task Mode</label>
+                    <select id="task_mode"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                        <option value="CONSTRUCTION" {% if item.task_mode == 'CONSTRUCTION' %}selected{% endif %}>CONSTRUCTION</option>
+                        <option value="INTERPRETATION" {% if item.task_mode == 'INTERPRETATION' %}selected{% endif %}>INTERPRETATION</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Thai Text</label>
+                    <textarea id="thai_text"
+                              rows="3"
+                              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono text-sm">{{ item.thai_text }}</textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">English Translation</label>
+                    <textarea id="english_text"
+                              rows="4"
+                              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500">{{ item.english_text }}</textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Ground Truth JSON</label>
+                    <textarea id="ground_truth_json"
+                              rows="12"
+                              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono text-xs">{{ item.raw_data | tojson(indent=2) }}</textarea>
+                    {% if not item.is_valid %}
+                        <p class="mt-1 text-sm text-red-600">[WARN] {{ item.validation_message }}</p>
+                    {% endif %}
+                </div>
+
+                <div class="border-t pt-4 flex space-x-3">
+                    <button type="button"
+                            onclick="commitData()"
+                            class="flex-1 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500">
+                        Commit to Database
+                    </button>
+                    {% if current + 1 < total %}
+                        <a href="{{ url_for('instructor_validate', index=current+1) }}"
+                           class="flex-1 px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 text-center">
+                            Skip / Next
+                        </a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function commitData() {
+    const topicTagsInput = document.getElementById('topic_tags').value;
+    const topicTags = topicTagsInput ? topicTagsInput.split(',').map(t => t.trim()) : [];
+
+    const data = {
+        index: {{ current }},
+        source_year: document.getElementById('source_year').value,
+        topic_tags: topicTags,
+        task_mode: document.getElementById('task_mode').value,
+        thai_text: document.getElementById('thai_text').value,
+        english_text: document.getElementById('english_text').value,
+        ground_truth_json: JSON.parse(document.getElementById('ground_truth_json').value)
+    };
+
+    fetch('{{ url_for("instructor_commit") }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            if (result.remaining > 0) {
+                window.location.href = '{{ url_for("instructor_validate", index=current) }}';
+            } else {
+                alert('[SUCCESS] All extractions committed to database');
+                window.location.href = '{{ url_for("instructor_upload") }}';
+            }
+        } else {
+            alert('[ERROR] ' + result.error);
+        }
+    })
+    .catch(error => {
+        alert('[ERROR] Failed to commit: ' + error);
+    });
+}
+</script>
+{% endblock %}

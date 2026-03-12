@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto">
+    <h2 class="text-2xl font-bold text-gray-900 mb-6">Student Dashboard</h2>
+
+    <!-- Progress stats -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-sm font-medium text-gray-500 mb-2">Total Submissions</h3>
+            <p class="text-3xl font-bold text-gray-900">{{ submission_count }}</p>
+        </div>
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-sm font-medium text-gray-500 mb-2">Current Cohort</h3>
+            <p class="text-3xl font-bold text-blue-600">{{ cohort }}</p>
+        </div>
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-sm font-medium text-gray-500 mb-2">Approved Drills</h3>
+            <p class="text-3xl font-bold text-green-600">{{ drills | length }}</p>
+        </div>
+    </div>
+
+    <!-- Drills notification -->
+    {% if submission_count >= 10 and drills | length > 0 %}
+        <div class="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
+            <h3 class="text-sm font-semibold text-green-900 mb-2">Custom drills available</h3>
+            <p class="text-sm text-green-800">You have {{ drills | length }} personalized drill(s) ready to practice.</p>
+        </div>
+    {% elif submission_count >= 10 %}
+        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+            <h3 class="text-sm font-semibold text-yellow-900 mb-2">Drill generation in progress</h3>
+            <p class="text-sm text-yellow-800">Custom drills are being generated based on your error patterns. Check back soon!</p>
+        </div>
+    {% else %}
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+            <h3 class="text-sm font-semibold text-blue-900 mb-2">Progress to unlock custom drills</h3>
+            <p class="text-sm text-blue-800">{{ 10 - submission_count }} more submission(s) needed to unlock AI-generated personalized drills.</p>
+        </div>
+    {% endif %}
+
+    <!-- Available problems -->
+    <div class="bg-white rounded-lg shadow">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gray-900">Available Problems</h3>
+        </div>
+        <div class="divide-y divide-gray-200">
+            {% for paper in papers %}
+                <div class="px-6 py-4 hover:bg-gray-50 transition-colors">
+                    <div class="flex items-center justify-between">
+                        <div class="flex-1">
+                            <h4 class="text-sm font-medium text-gray-900">
+                                {{ paper.source_year or 'Problem ' + loop.index|string }}
+                            </h4>
+                            <p class="text-sm text-gray-600 mt-1">
+                                {{ paper.task_mode }}
+                                {% if paper.topic_tags %}
+                                    - {{ paper.topic_tags | join(', ') }}
+                                {% endif %}
+                            </p>
+                            <p class="text-xs text-gray-500 mt-1 line-clamp-2">
+                                {{ paper.translated_english_text[:150] }}...
+                            </p>
+                        </div>
+                        <div class="ml-4">
+                            <a href="{{ url_for('student_practice', paper_id=paper.id) }}"
+                               class="px-4 py-2 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700">
+                                Practice
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div class="px-6 py-8 text-center text-gray-500">
+                    No problems available yet. Check back soon!
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

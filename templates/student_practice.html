@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Practice Problem{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <div class="mb-4">
+        <a href="{{ url_for('student_dashboard') }}" class="text-sm text-blue-600 hover:text-blue-800">← Back to Dashboard</a>
+    </div>
+
+    <h2 class="text-2xl font-bold text-gray-900 mb-6">{{ paper.source_year or 'Practice Problem' }}</h2>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Left panel: Image and question -->
+        <div class="space-y-6">
+            <!-- Original image -->
+            {% if paper.original_image_path %}
+                <div class="bg-white rounded-lg shadow p-6">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-900">Original Problem</h3>
+                    <div class="border border-gray-200 rounded-lg overflow-hidden">
+                        <img src="{{ url_for('static', filename=paper.original_image_path.replace('static/', '')) }}"
+                             alt="Problem image"
+                             class="w-full h-auto">
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Translated question -->
+            <div class="bg-white rounded-lg shadow p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-900">Question (English)</h3>
+                <div class="prose prose-sm max-w-none text-gray-700">
+                    {{ paper.translated_english_text }}
+                </div>
+                <div class="mt-4 p-3 bg-gray-50 rounded border border-gray-200">
+                    <p class="text-xs text-gray-600">
+                        <strong>Mode:</strong> {{ paper.task_mode }}
+                        {% if paper.topic_tags %}
+                            | <strong>Topics:</strong> {{ paper.topic_tags | join(', ') }}
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right panel: Answer submission -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-lg font-semibold mb-4 text-gray-900">Your Answer</h3>
+
+            {% if attempt_count > 0 %}
+                <div class="mb-4 p-3 bg-blue-50 border border-blue-200 rounded">
+                    <p class="text-sm text-blue-800">
+                        This is attempt #{{ attempt_count + 1 }} for this problem.
+                        {% if attempt_count == 1 %}
+                            You will receive detailed feedback after this submission.
+                        {% endif %}
+                    </p>
+                </div>
+            {% endif %}
+
+            <form action="{{ url_for('student_submit') }}" method="POST" class="space-y-4">
+                <input type="hidden" name="paper_id" value="{{ paper.id }}">
+
+                <div>
+                    <label for="student-logic" class="block text-sm font-medium text-gray-700 mb-2">
+                        Describe your reasoning in natural language:
+                    </label>
+                    <textarea id="student-logic"
+                              name="student_logic"
+                              rows="15"
+                              required
+                              placeholder="Example: Based on the character matrix, I identify taxon C as the outgroup because it lacks derived trait X. Taxa A and B form a sister group because they share derived trait Y. The most parsimonious tree is ((A,B),C) with 3 character state changes..."
+                              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-sm"></textarea>
+                    <p class="mt-2 text-xs text-gray-500">
+                        Write your phylogenetic reasoning step-by-step. Include: outgroup identification, character state analysis, tree construction logic, and parsimony justification.
+                    </p>
+                </div>
+
+                <div class="border-t pt-4">
+                    <button type="submit"
+                            class="w-full px-4 py-3 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        Submit Answer
+                    </button>
+                </div>
+            </form>
+
+            <!-- Instructions -->
+            <div class="mt-6 p-4 bg-gray-50 border border-gray-200 rounded">
+                <h4 class="text-sm font-semibold text-gray-900 mb-2">Instructions:</h4>
+                <ul class="list-disc list-inside space-y-1 text-sm text-gray-700">
+                    <li>Write your reasoning in plain English</li>
+                    <li>Be explicit about your phylogenetic logic</li>
+                    <li>First attempt: error category only</li>
+                    <li>Second attempt: full solution with visual diff</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
