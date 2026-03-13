@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}My Drills{% endblock %}
+
+{% block content %}
+<div class="container">
+  <h2>My Drills</h2>
+  {% if drills %}
+  <ul>
+    {% for drill in drills %}
+    <li>
+      <strong>{{ drill.generated_for_error }}</strong>
+      &mdash; {{ drill.created_at.strftime('%Y-%m-%d') }}
+      &mdash; <a href="{{ url_for('student_drill_detail', drill_id=drill.id) }}">Open Drill</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No drills yet. Complete a practice problem to receive drills.</p>
+  {% endif %}
+</div>
+{% endblock %}

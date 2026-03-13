@@ -1,6 +1,7 @@
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
 import uuid
+from pgvector.sqlalchemy import Vector
 
 db = SQLAlchemy()
 
@@ -35,6 +36,7 @@ class PastPaper(db.Model):
     ground_truth_json = db.Column(db.JSON, nullable=False)
     created_by = db.Column(db.String(36), db.ForeignKey('users.id'))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    embedding_vector = db.Column(Vector(1536), nullable=True)
 
     submissions = db.relationship('Submission', backref='paper', lazy=True)
 

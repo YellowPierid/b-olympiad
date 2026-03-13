@@ -1,7 +1,7 @@
 import os
 import json
 from functools import wraps
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
 from flask_migrate import Migrate
 from werkzeug.utils import secure_filename
 from datetime import datetime
@@ -11,6 +11,7 @@ from config import Config
 from models import db, User, PastPaper, Submission, Drill
 from ocr_pipeline import process_image, batch_process_images
 from llm_client import OpenRouterClient
+from embedding_service import find_similar_papers, embed_all_unembedded
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = Config.DATABASE_URL
@@ -64,10 +65,11 @@ def student_only(f):
 def index():
     if 'user_id' in session:
         user = User.query.get(session['user_id'])
-        if user.role == 'instructor':
-            return redirect(url_for('instructor_upload'))
-        else:
-            return redirect(url_for('student_dashboard'))
+        if user:
+            if user.role == 'instructor':
+                return redirect(url_for('instructor_upload'))
+            else:
+                return redirect(url_for('student_dashboard'))
     return redirect(url_for('login'))
 
 @app.route('/login', methods=['GET', 'POST'])
@@ -309,6 +311,31 @@ def student_submit():
             submission.popgen_generated = True
             db.session.commit()
 
+    # Generate a drill for this error if grading succeeded
+    grading_result = result if isinstance(result, dict) and 'error_category' in result else None
+    if grading_result and 'error_category' in grading_result:
+        error_cat = grading_result['error_category']
+        student_reasoning_text = user_reasoning
+        similar = find_similar_papers(f"{error_cat} {student_reasoning_text}", top_k=3)
+        past_topics = [p.topic_tags for p in PastPaper.query.limit(10).all()]
+        submission_count = Submission.query.filter_by(user_id=session['user_id']).count()
+        drill_result = llm_client.generate_drill(
+            error_cat,
+            f"{submission_count} submissions",
+            past_topics,
+            retrieved_papers=similar
+        )
+        if drill_result and isinstance(drill_result, dict) and 'problem_text' in drill_result:
+            new_drill = Drill(
+                target_user_id=session['user_id'],
+                generated_for_error=error_cat,
+                problem_json={'question': drill_result.get('problem_text', ''), 'data_structure': drill_result.get('data_structure', {})},
+                solution_json=drill_result.get('solution', {}),
+                instructor_review_status='approved'
+            )
+            db.session.add(new_drill)
+            db.session.commit()
+
     return redirect(url_for('student_feedback', submission_id=submission.id))
 
 @app.route('/student/feedback/<submission_id>')
@@ -326,10 +353,45 @@ def student_feedback(submission_id):
     # Progressive disclosure logic
     show_full_solution = submission.attempt_number > 1
 
+    drill = Drill.query.filter_by(target_user_id=session['user_id']).order_by(Drill.created_at.desc()).first()
+
     return render_template('student_feedback.html',
                          submission=submission,
                          paper=paper,
-                         show_full_solution=show_full_solution)
+                         show_full_solution=show_full_solution,
+                         drill=drill)
+
+@app.route('/instructor/rebuild-embeddings', methods=['GET', 'POST'])
+@login_required
+@instructor_only
+def rebuild_embeddings():
+    total = PastPaper.query.count()
+    unembedded = PastPaper.query.filter(PastPaper.embedding_vector == None).count()
+    if request.method == 'POST':
+        processed = embed_all_unembedded()
+        flash(f'Embedded {processed} papers.', 'success')
+        return redirect(url_for('rebuild_embeddings'))
+    return render_template('instructor_rebuild_embeddings.html',
+                           total=total, unembedded=unembedded)
+
+
+@app.route('/student/drills')
+@login_required
+@student_only
+def student_drills():
+    drills = Drill.query.filter_by(target_user_id=session['user_id']).order_by(Drill.created_at.desc()).all()
+    return render_template('student_drills.html', drills=drills)
+
+
+@app.route('/student/drill/<drill_id>')
+@login_required
+@student_only
+def student_drill_detail(drill_id):
+    drill = Drill.query.get_or_404(drill_id)
+    if str(drill.target_user_id) != session['user_id']:
+        abort(403)
+    return render_template('student_drill_detail.html', drill=drill)
+
 
 if __name__ == '__main__':
     with app.app_context():

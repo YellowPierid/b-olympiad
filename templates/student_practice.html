@@ -10,17 +10,26 @@
 
     <h2 class="text-2xl font-bold text-gray-900 mb-6">{{ paper.source_year or 'Practice Problem' }}</h2>
 
+    <!-- Full-width image -->
+    {% if paper.original_image_path %}
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+            <h3 class="text-lg font-semibold mb-4 text-gray-900">Original Problem</h3>
+            <div class="border border-gray-200 rounded-lg overflow-hidden">
+                <img src="{{ url_for('static', filename=paper.original_image_path.replace('\\', '/').replace('static/', '')) }}"
+                     alt="Problem image"
+                     class="w-full h-auto">
+            </div>
+        </div>
+    {% endif %}
+
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Left panel: Image and question -->
+        <!-- Left panel: Thai and English question -->
         <div class="space-y-6">
-            <!-- Original image -->
-            {% if paper.original_image_path %}
+            {% if paper.original_thai_text %}
                 <div class="bg-white rounded-lg shadow p-6">
-                    <h3 class="text-lg font-semibold mb-4 text-gray-900">Original Problem</h3>
-                    <div class="border border-gray-200 rounded-lg overflow-hidden">
-                        <img src="{{ url_for('static', filename=paper.original_image_path.replace('static/', '')) }}"
-                             alt="Problem image"
-                             class="w-full h-auto">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-900">Question (Thai)</h3>
+                    <div class="prose prose-sm max-w-none text-gray-700">
+                        {{ paper.original_thai_text }}
                     </div>
                 </div>
             {% endif %}

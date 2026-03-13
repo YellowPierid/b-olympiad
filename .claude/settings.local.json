@@ -1,7 +1,22 @@
 {
   "permissions": {
     "allow": [
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git config:*)",
+      "Bash(ls d:/b-olympiad-genetic/*.py d:/b-olympiad-genetic/*.txt d:/b-olympiad-genetic/.env*)",
+      "Bash(venv/Scripts/pip install:*)",
+      "Bash(venv/Scripts/python -c \"from dotenv import load_dotenv; load_dotenv\\(\\); import os; print\\(os.getenv\\(''DATABASE_URL''\\)\\)\")",
+      "Bash(venv/Scripts/python -c \":*)",
+      "Bash(docker ps:*)",
+      "Bash(docker exec:*)",
+      "Bash(venv/Scripts/flask db:*)",
+      "Bash(docker stop:*)",
+      "Bash(docker rm:*)",
+      "Bash(PGPASSWORD=admin123 pg_dump -U postgres -h localhost -d phylogeny_weaver -f backup.sql)",
+      "Bash(docker run:*)",
+      "Bash(venv/Scripts/python -c \"from app import app; print\\(''import ok''\\)\")",
+      "Bash(git remote:*)"
     ]
   }
 }

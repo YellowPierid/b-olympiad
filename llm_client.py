@@ -185,14 +185,23 @@ class OpenRouterClient:
 
         return response.strip()
 
-    def generate_drill(self, error_category, cohort_stat, past_topics):
+    def generate_drill(self, error_category, cohort_stat, past_topics, retrieved_papers=None):
         """
         Generate personalized drill problem
         """
+        if retrieved_papers:
+            ref_text = "\n\n".join([
+                f"--- Question {i+1} ---\n{p.translated_english_text}\nCorrect answer: {json.dumps(p.ground_truth_json)}"
+                for i, p in enumerate(retrieved_papers)
+            ])
+        else:
+            ref_text = "No reference questions available."
+
         prompt = DRILL_GENERATOR_PROMPT.format(
             error_category=error_category,
             benchmark_stat=cohort_stat,
-            past_paper_topics=json.dumps(past_topics)
+            past_paper_topics=json.dumps(past_topics),
+            reference_questions=ref_text
         )
 
         messages = [

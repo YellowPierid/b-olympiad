@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Rebuild Embeddings{% endblock %}
+
+{% block content %}
+<div class="container">
+  <h2>Rebuild Embeddings</h2>
+  <p>Papers embedded: {{ total - unembedded }} / {{ total }}</p>
+  <p>Unembedded: {{ unembedded }}</p>
+  <form method="POST">
+    <button type="submit">Embed Unembedded Papers</button>
+  </form>
+  <p>Note: This calls the OpenAI API (text-embedding-3-small). Cost is approximately $0.02 per million tokens.</p>
+</div>
+{% endblock %}

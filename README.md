@@ -30,8 +30,10 @@ A web application that helps biology olympiad students practice phylogenetic pro
 ## Technology Stack
 
 - Backend: Flask (Python 3.10+)
-- Database: PostgreSQL 14+
-- LLM: OpenRouter API (Qwen-VL for OCR, Llama-3.1-70B for grading)
+- Database: PostgreSQL 18 via Docker (`pgvector/pgvector:pg18`) on port 5433
+- Vector search: pgvector extension + OpenAI `text-embedding-3-small`
+- LLM: OpenRouter API (Qwen-VL for OCR, Llama-3.1-70B for grading/drills)
+- Embeddings: OpenAI API (for RAG-powered drill context retrieval)
 - Frontend: HTML + Tailwind CSS (no build step)
 - Auth: Session-based with role differentiation
 
@@ -39,60 +41,44 @@ A web application that helps biology olympiad students practice phylogenetic pro
 
 ### Prerequisites
 - Python 3.10 or higher
-- PostgreSQL 14 or higher
+- Docker Desktop (for the pgvector PostgreSQL container)
 - OpenRouter API key (get from https://openrouter.ai/)
+- OpenAI API key (for semantic embeddings — get from https://platform.openai.com/)
 
-### Windows Setup
+### Setup
 
-1. Run the setup script:
+1. Start the pgvector database container:
 ```bash
-setup.bat
+docker run -d --name phylogeny-db \
+  -e POSTGRES_PASSWORD=admin123 \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_DB=phylogeny_weaver \
+  -p 5433:5432 \
+  pgvector/pgvector:pg18
 ```
 
-2. Edit `.env` file and add your OpenRouter API key:
-```
-OPENROUTER_API_KEY=your_key_here
-```
-
-3. Start the application:
+2. Enable the vector extension:
 ```bash
-venv\Scripts\activate.bat
-flask run
+docker exec phylogeny-db psql -U postgres -d phylogeny_weaver -c "CREATE EXTENSION IF NOT EXISTS vector;"
 ```
 
-4. Open browser to http://localhost:5000
-
-### Manual Setup
-
-1. Create virtual environment:
+3. Create virtual environment and install dependencies:
 ```bash
 python -m venv venv
-venv\Scripts\activate.bat  # Windows
-source venv/bin/activate   # Mac/Linux
-```
-
-2. Install dependencies:
-```bash
+venv\Scripts\activate.bat
 pip install -r requirements.txt
 ```
 
-3. Create PostgreSQL database:
-```bash
-psql -U postgres -c "CREATE DATABASE phylogeny_weaver;"
+4. Configure environment — edit `.env`:
 ```
-
-4. Copy and configure environment:
-```bash
-copy .env.example .env  # Windows
-cp .env.example .env    # Mac/Linux
+DATABASE_URL=postgresql://postgres:admin123@localhost:5433/phylogeny_weaver
+OPENROUTER_API_KEY=your_openrouter_key_here
+OPENAI_API_KEY=your_openai_key_here
+SECRET_KEY=change_this_in_production
 ```
-
-Edit `.env` and add your OpenRouter API key.
 
 5. Initialize database:
 ```bash
-flask db init
-flask db migrate -m "Initial schema"
 flask db upgrade
 ```
 
@@ -105,6 +91,8 @@ python create_admin.py
 ```bash
 flask run
 ```
+
+8. Open browser to http://localhost:5000
 
 ## Default Accounts
 
@@ -123,7 +111,8 @@ After running `create_admin.py`, you can log in with:
 4. Click "Upload and Process"
 5. Review extracted JSON in validation interface
 6. Edit if needed, then commit to database
-7. Repeat for multiple problems
+7. Navigate to `/instructor/rebuild-embeddings` and click "Embed Unembedded Papers" to enable RAG drill generation
+8. Repeat for new problems as they are added
 
 ### Student Workflow
 
@@ -144,14 +133,13 @@ After running `create_admin.py`, you can log in with:
 b-olympiad-genetic/
 ├── app.py                    # Flask application and routes
 ├── config.py                 # Configuration settings
-├── models.py                 # Database models
+├── models.py                 # Database models (includes embedding_vector)
 ├── llm_client.py            # OpenRouter API wrapper
+├── embedding_service.py     # OpenAI embeddings + pgvector similarity search
 ├── ocr_pipeline.py          # Image processing logic
 ├── prompts.py               # LLM prompt templates
 ├── create_admin.py          # Admin account creation script
 ├── requirements.txt         # Python dependencies
-├── setup.bat                # Windows setup script
-├── .env.example             # Environment template
 ├── static/
 │   └── uploads/             # Uploaded exam images
 ├── templates/
@@ -159,9 +147,12 @@ b-olympiad-genetic/
 │   ├── login.html           # Login page
 │   ├── instructor_upload.html
 │   ├── instructor_validate.html
+│   ├── instructor_rebuild_embeddings.html
 │   ├── student_dashboard.html
 │   ├── student_practice.html
-│   └── student_feedback.html
+│   ├── student_feedback.html
+│   ├── student_drills.html
+│   └── student_drill_detail.html
 └── migrations/              # Database migrations
 ```
 
@@ -173,6 +164,7 @@ b-olympiad-genetic/
 ### PastPapers
 - id, source_year, topic_tags, task_mode, original_image_path
 - original_thai_text, translated_english_text, ground_truth_json
+- embedding_vector (vector(1536) — NULL until embedded via /instructor/rebuild-embeddings)
 
 ### Submissions
 - id, user_id, paper_id, attempt_number, user_reasoning_text

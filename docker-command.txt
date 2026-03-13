@@ -1,0 +1,20 @@
+psql -U postgres -c "ALTER USER postgres PASSWORD 'admin123';"
+
+Option 1: One-time run (stops when terminal closes)
+
+
+docker run --name phylogeny-db \
+  -e POSTGRES_PASSWORD=yourpassword \
+  -e POSTGRES_USER=youruser \
+  -e POSTGRES_DB=phylogeny \
+  -p 5432:5432 \
+  pgvector/pgvector:pg18
+Option 2: Background (detached, survives terminal close)
+
+
+docker run -d --name phylogeny-db \
+  -e POSTGRES_PASSWORD=admin123 \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_DB=phylogeny_weaver \
+  -p 5432:5432 \
+  pgvector/pgvector:pg18

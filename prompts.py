@@ -109,11 +109,15 @@ Inputs:
 - COHORT_BENCHMARK_STAT: {benchmark_stat}
 - PREVIOUS_CONTEXTS: {past_paper_topics}
 
+REFERENCE QUESTIONS (use these as stylistic and structural models):
+{reference_questions}
+
 Instructions:
 1. Generate a novel phylogenetic scenario (character matrix or tree interpretation) that specifically traps the USER_PRIMARY_ERROR
 2. Interleave phylogeny and popgen retrieval mechanics
 3. Include peer-comparison statement: "Students in top 10% of your cohort solved this by..."
 4. Competition-level difficulty
+5. Use the reference questions above as a guide for format and difficulty level
 
 Output JSON:
 {{

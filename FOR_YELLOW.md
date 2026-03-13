@@ -56,6 +56,28 @@ Here's the flow:
 
 ## Technical Stack Decisions
 
+### Why pgvector for Drill Generation?
+
+Phase 2 added RAG (Retrieval-Augmented Generation) to drill creation. When the system generates a personalized drill for a student, it first retrieves the 3 most semantically similar past exam papers from the database and injects them into the prompt as reference examples.
+
+Here is why this matters: a zero-shot prompt asking an LLM to "generate a hard phylogeny question" produces generic, mediocre output. But a prompt that says "here are three real Thai biology olympiad questions at this difficulty level — now generate something in this style targeting this specific error" produces competition-quality material.
+
+The retrieval works like this:
+- Each past paper is converted to a 1536-dimension vector using OpenAI's `text-embedding-3-small` model. Think of this as reducing the entire semantic meaning of a question down to a point in a very high-dimensional space.
+- When generating a drill, the student's error category and reasoning text are also embedded into the same space.
+- pgvector finds the past papers whose vectors are closest (cosine distance) to the query vector — these are the most contextually relevant reference questions.
+- The top 3 are injected into the drill generation prompt.
+
+**Why pgvector instead of a separate vector database (Pinecone, Weaviate, Chroma)?**
+We already have PostgreSQL. Adding a separate vector DB means another service to run, another connection to manage, another potential point of failure. pgvector is a PostgreSQL extension — it lives inside the same database, uses the same connection pool, and participates in the same transactions. For the scale we are operating at (hundreds of papers, not millions), it is more than fast enough.
+
+**Why `text-embedding-3-small` and not a local model?**
+Local embedding models (sentence-transformers) require either a GPU or are slow on CPU. For an instructor triggering a one-time batch embed of 50-100 papers, a fast API call is simpler and the cost is negligible (~$0.0001 for 100 papers).
+
+**The Docker port conflict lesson:** On this machine, both a native Windows PostgreSQL 18.3 and a Docker pgvector container tried to occupy port 5432. The native service won. The solution was to run the Docker container on port 5433 and update DATABASE_URL. The lesson: when using Docker on Windows alongside native services, always verify which process is actually serving your target port with `netstat -an | findstr <port>`.
+
+---
+
 ### Why Flask?
 We need a simple web server with session-based auth and database access. Flask is minimal, well-documented, and doesn't require a build step. For an MVP serving 10-100 users, it's perfect.
 
@@ -576,7 +598,22 @@ This project demonstrates several engineering principles:
 
 ---
 
-## What's Next (Phase 2 Features)
+## What's Implemented (Phase 2)
+
+### RAG-Powered Drill Generation (DONE)
+Past papers are embedded with OpenAI `text-embedding-3-small` and stored as 1536-dimension vectors in pgvector. When generating a drill, the 3 most semantically similar papers are retrieved and injected into the prompt as stylistic reference. This produces competition-quality output instead of generic AI boilerplate.
+
+New routes:
+- `/instructor/rebuild-embeddings` — batch embed all unembedded papers
+- `/student/drills` — list of all drills generated for the student
+- `/student/drill/<id>` — drill detail with "Reveal Solution" toggle
+
+### Student Drill UI (DONE)
+The feedback page now shows a drill preview immediately after submission. Students can navigate to their full drill list and work through problems with a client-side reveal button (no extra server round-trip).
+
+---
+
+## What's Next (Phase 3 Ideas)
 
 ### SVG Tree Diff Rendering
 Use ete3 to generate side-by-side trees with error nodes highlighted. Currently we show JSON - functional but not visual.
@@ -593,8 +630,12 @@ Show instructors:
 ### Spaced Repetition
 Resurface problems based on forgetting curve. If a student got "Outgroup Misidentified" error 2 weeks ago, show them another outgroup problem.
 
-### Video Explanations
-Link error categories to instructor-recorded video lessons. "Outgroup Misidentified" → 5-minute video on plesiomorphy vs. apomorphy.
+### ivfflat Index for Scale
+Once there are 1000+ papers, add an approximate nearest-neighbor index for faster similarity search:
+```sql
+CREATE INDEX ON past_papers USING ivfflat (embedding_vector vector_cosine_ops) WITH (lists = 100);
+```
+Run this after the initial batch embedding. Not needed until the paper count grows.
 
 ---
 

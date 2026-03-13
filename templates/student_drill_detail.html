@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Drill Detail{% endblock %}
+
+{% block content %}
+<div class="container">
+  <h2>Drill: {{ drill.generated_for_error }}</h2>
+  <p>Created: {{ drill.created_at.strftime('%Y-%m-%d') }}</p>
+
+  <h3>Problem</h3>
+  <p>{{ drill.problem_json.get('question', '') }}</p>
+
+  <h3>Solution</h3>
+  <div id="solution" style="display:none;">
+    <p>{{ drill.solution_json.get('explanation', '') }}</p>
+  </div>
+  <button onclick="document.getElementById('solution').style.display='block'; this.style.display='none';">
+    Reveal Solution
+  </button>
+</div>
+{% endblock %}

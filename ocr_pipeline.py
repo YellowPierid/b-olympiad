@@ -71,6 +71,6 @@ def batch_process_images(image_paths):
     results = []
     for image_path in image_paths:
         result = process_image(image_path)
-        result['image_path'] = image_path
+        result['image_path'] = image_path.replace('\\', '/')
         results.append(result)
     return results

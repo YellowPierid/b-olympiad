@@ -10,67 +10,54 @@ Get the Phylogeny Blindspot Weaver running in 5 minutes.
    ```
    If not installed: https://www.python.org/downloads/
 
-2. **PostgreSQL 14+**
+2. **Docker Desktop**
    ```bash
-   psql --version
+   docker --version
    ```
-   If not installed: https://www.postgresql.org/download/windows/
+   If not installed: https://www.docker.com/products/docker-desktop/
 
 3. **OpenRouter API Key**
    Sign up at https://openrouter.ai/ and get your API key
 
+4. **OpenAI API Key**
+   Sign up at https://platform.openai.com/ and get your API key (used for semantic embeddings)
+
 ## Windows Installation
 
-### Option 1: Automated Setup (Recommended)
+### Setup
 
-1. Run the setup script:
+1. Start the pgvector database container:
    ```bash
-   setup.bat
+   docker run -d --name phylogeny-db \
+     -e POSTGRES_PASSWORD=admin123 \
+     -e POSTGRES_USER=postgres \
+     -e POSTGRES_DB=phylogeny_weaver \
+     -p 5433:5432 \
+     pgvector/pgvector:pg18
    ```
 
-2. Edit `.env` file:
-   ```
-   OPENROUTER_API_KEY=your_actual_key_here
-   ```
-
-3. Start the server:
+2. Enable the vector extension:
    ```bash
-   venv\Scripts\activate.bat
-   flask run
+   docker exec phylogeny-db psql -U postgres -d phylogeny_weaver -c "CREATE EXTENSION IF NOT EXISTS vector;"
    ```
 
-4. Open browser: http://localhost:5000
-
-### Option 2: Manual Setup
-
-1. Create virtual environment:
+3. Create virtual environment and install dependencies:
    ```bash
    python -m venv venv
    venv\Scripts\activate.bat
-   ```
-
-2. Install dependencies:
-   ```bash
    pip install -r requirements.txt
    ```
 
-3. Create database:
-   ```bash
-   psql -U postgres
-   CREATE DATABASE phylogeny_weaver;
-   \q
+4. Edit `.env` and add your API keys:
    ```
-
-4. Create `.env` file:
-   ```bash
-   copy .env.example .env
+   DATABASE_URL=postgresql://postgres:admin123@localhost:5433/phylogeny_weaver
+   OPENROUTER_API_KEY=your_openrouter_key_here
+   OPENAI_API_KEY=your_openai_key_here
+   SECRET_KEY=change_this_in_production
    ```
-   Edit `.env` and add your OpenRouter API key.
 
 5. Initialize database:
    ```bash
-   flask db init
-   flask db migrate -m "Initial schema"
    flask db upgrade
    ```
 
@@ -100,7 +87,8 @@ After running `create_admin.py`:
 4. Wait for OCR processing
 5. Review and validate extracted JSON
 6. Click "Commit to Database"
-7. Problem is now available for students
+7. Go to `/instructor/rebuild-embeddings` and click "Embed Unembedded Papers" (requires OPENAI_API_KEY)
+8. Problem is now available for students with RAG-enhanced drill generation
 
 ### Test the Student Flow
 
